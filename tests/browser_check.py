@@ -48,6 +48,14 @@ with sync_playwright() as pw:
     before=render_token(page)
     page.locator('#closer').click()
     assert render_token(page)!=before
+    before=render_token(page)
+    page.get_by_role('button',name='Aerial',exact=True).click()
+    assert render_token(page)!=before
+    page.locator('#quality').select_option('eco')
+    expect(page.locator('#quality')).to_have_value('eco')
+    with page.expect_download() as download:
+        page.locator('#capture').click()
+    assert download.value.suggested_filename.endswith('.png')
     page.get_by_role('button',name='Reset environment').click()
     expect(page.locator('#weather-badge')).to_have_text('CLEAR')
     for width in (320,390,768,1280,1920):

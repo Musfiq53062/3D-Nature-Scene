@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 import {makeSoftwareScene} from './software.mjs';
-import {WEATHER,lake,lakeDistance,mountainTerrain,trees,seeded,lighting,timeLabel,orbit,clamp,mix,smoothstep} from './model.mjs';
+import {CAMERA_PRESETS,WEATHER,lake,lakeDistance,mountainTerrain,trees,seeded,lighting,timeLabel,orbit,clamp,mix,smoothstep} from './model.mjs';
 const el=id=>document.getElementById(id);let canvas=el('scene'),software=null;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DEFAULT={hour:12,weather:'clear',yaw:.73,pitch:.46,distance:116,cycle:!prefersReduced,motion:!prefersReduced,aurora:false,wildlife:true};
+const DEFAULT={hour:12,weather:'clear',...CAMERA_PRESETS.panorama,quality:"auto",tour:false,cycle:!prefersReduced,motion:!prefersReduced,aurora:false,wildlife:true};
 let state={...DEFAULT},renderer,scene,camera,sky,water,sun,hemi,fill,terrain,treeFoliage,treeTrunks,rain,snow,birds,balloons;
 let treeRecords=[],groundNormal=[],groundSnow=[],clock=0,last=0,lastFrame=0,lastSnow=-1,dirty=true,ready=false;
 let weather={...WEATHER.clear};
@@ -77,7 +77,7 @@ function init(){
  new ResizeObserver(()=>{resize();dirty=true;}).observe(canvas.parentElement);
  resize();ready=true;el('engine-status').textContent='WebGL 2 · live';el('fallback').hidden=true;document.documentElement.dataset.renderer='ready';updateControls();render(true);requestAnimationFrame(tick);
 }
-function resize(){if(software){software.resize();return;}const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height)),false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
+function resize(){if(software){software.resize(state.quality);return;}const ratio=state.quality==="eco"?1:state.quality==="high"?Math.min(devicePixelRatio||1,2):Math.min(devicePixelRatio||1,1.5);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height)),false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
 function makeTerrain(){
  const g=new THREE.PlaneGeometry(260,250,130,125);g.rotateX(-Math.PI/2);
  const p=g.attributes.position;
@@ -187,6 +187,7 @@ function updateScene(dt){
 }
 function render(force=false,dt=.016){
  if(!ready)return;
+ if(state.tour&&state.motion)state.yaw+=dt*.12;
  if(software){
    if(state.cycle&&state.motion)state.hour=(state.hour+dt*.085)%24;
    if(state.motion)clock+=dt;
@@ -199,12 +200,12 @@ function render(force=false,dt=.016){
  else if(state.cycle){el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);}
  document.documentElement.dataset.rendered='true';dirty=false;
 }
-function tick(now){const dt=Math.min(.06,(now-last)/1000||.016);if(now-lastFrame>=(software?90:30)){lastFrame=now;if(state.motion||dirty||Math.abs(weather.fog-WEATHER[state.weather].fog)>.0001)render(dirty,dt);last=now;}requestAnimationFrame(tick);}
+function tick(now){const dt=Math.min(.06,(now-last)/1000||.016);if(document.hidden){last=now;requestAnimationFrame(tick);return;}if(now-lastFrame>=(software?110:state.quality==="eco"?50:30)){lastFrame=now;if(state.motion||dirty||Math.abs(weather.fog-WEATHER[state.weather].fog)>.0001)render(dirty,dt);last=now;}requestAnimationFrame(tick);}
 function updateControls(){
  document.querySelectorAll('[data-weather]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.weather===state.weather)));
  el('weather-badge').textContent=WEATHER[state.weather].label.toUpperCase();
  el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);
- for(const k of ['cycle','motion','aurora','wildlife'])el(k).checked=state[k];
+ for(const k of ['cycle','motion','aurora','wildlife','tour'])el(k).checked=state[k];el('quality').value=state.quality;
  el('status').textContent=WEATHER[state.weather].label+' · '+timeLabel(state.hour)+' · '+(state.motion?'animation on':'paused');
  document.documentElement.dataset.weather=state.weather;document.documentElement.dataset.hour=timeLabel(state.hour);dirty=true;
  if(ready)render(true);
@@ -213,10 +214,13 @@ function setWeather(key){if(!WEATHER[key])return;state.weather=key;weather={...W
 document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>setWeather(b.dataset.weather)));
 el('hour').addEventListener('input',()=>{state.hour=Number(el('hour').value);state.cycle=false;updateControls();});
 document.querySelectorAll('[data-hour]').forEach(b=>b.addEventListener('click',()=>{state.hour=Number(b.dataset.hour);state.cycle=false;updateControls();}));
-for(const k of ['cycle','motion','aurora','wildlife'])el(k).addEventListener('change',()=>{state[k]=el(k).checked;if(k==='cycle'&&state.cycle)state.motion=true;updateControls();});
+for(const k of ['cycle','motion','aurora','wildlife','tour'])el(k).addEventListener('change',()=>{state[k]=el(k).checked;if((k==='cycle'&&state.cycle)||(k==='tour'&&state.tour))state.motion=true;updateControls();});
 for(const [id,fn] of Object.entries({left:()=>state.yaw-=.2,right:()=>state.yaw+=.2,closer:()=>state.distance=clamp(state.distance-10,40,210),farther:()=>state.distance=clamp(state.distance+10,40,210)}))el(id).addEventListener('click',()=>{fn();updateControls();});
+document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>{Object.assign(state,CAMERA_PRESETS[b.dataset.camera]);state.tour=false;updateControls();}));
+el('quality').addEventListener('change',()=>{state.quality=el('quality').value;resize();updateControls();});
+el('capture').addEventListener('click',()=>{if(!ready)return;render(true);canvas.toBlob(blob=>{if(!blob){el('status').textContent='Snapshot unavailable.';return;}const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download='nature-'+state.weather+'-'+timeLabel(state.hour).replace(':','')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('status').textContent='Scene snapshot saved.';},'image/png');});
 el('reset').addEventListener('click',()=>{state={...DEFAULT};weather={...WEATHER.clear};clock=0;updateControls();});
-let drag=null;function bindCanvas(){canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+let drag=null;function bindCanvas(){canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];state.tour=false;el('tour').checked=false;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;state.yaw-=(e.clientX-drag[0])*.006;state.pitch=clamp(state.pitch+(e.clientY-drag[1])*.005,.12,1.12);drag=[e.clientX,e.clientY];dirty=true;if(!state.motion)render(true);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>drag=null);
 canvas.addEventListener('wheel',e=>{e.preventDefault();state.distance=clamp(state.distance+e.deltaY*.08,40,210);dirty=true;if(!state.motion)render(true);},{passive:false});}

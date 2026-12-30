@@ -7,6 +7,12 @@ export const WEATHER=Object.freeze({
  fog:{label:'Fog',cloud:.55,fog:.015,rain:0,snow:0,wind:.25},
  snow:{label:'Snow',cloud:.83,fog:.0085,rain:0,snow:1,wind:.7}
 });
+export const CAMERA_PRESETS=Object.freeze({
+ panorama:{yaw:.62,pitch:.32,distance:144},
+ lakeshore:{yaw:.78,pitch:.18,distance:86},
+ forest:{yaw:-.70,pitch:.30,distance:104},
+ aerial:{yaw:.52,pitch:.86,distance:155}
+});
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const mix=(a,b,t)=>a+(b-a)*t;
 export function smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}

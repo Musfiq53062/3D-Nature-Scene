@@ -6,7 +6,7 @@ Interactive outdoor 3D graphics scene built with **C++17, OpenGL 3.3 Core, GLFW,
 
 [**Open live 3D browser demo ↗**](https://musfiq53062.github.io/3D-Nature-Scene/)
 
-The WebGL browser companion independently adapts the original project concepts with a procedural landscape, six weather presets, day-night lighting, animated water, particles, camera interaction, optional aurora and scenic objects. It uses Three.js and is not the native C++ executable or a byte-identical port. The native OpenGL source and build workflow remain unchanged.
+The WebGL browser companion independently adapts the original project concepts with a procedural landscape, six weather presets, day-night lighting, animated water, particles, camera interaction, optional aurora and scenic objects, four camera viewpoints, auto-orbit, selectable rendering quality and PNG snapshot export. It uses Three.js and is not the native C++ executable or a byte-identical port. The native OpenGL source and build workflow remain unchanged.
 
 ## Browser development
 
@@ -18,7 +18,7 @@ npm run build
 python3 -m http.server 8000 --directory dist
 ```
 
-Visit `http://localhost:8000`; WebGL2 is preferred; a CPU perspective renderer provides an interactive Canvas fallback when WebGL2 is unavailable. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo.
+Visit `http://localhost:8000`; WebGL2 is preferred; a CPU perspective renderer provides an interactive Canvas fallback when WebGL2 is unavailable. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo. Versioned asset paths prevent stale module cache conflicts. See [browser design references](demo/DESIGN.md).
 
 ## Scene features
 

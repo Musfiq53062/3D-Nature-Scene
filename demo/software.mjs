@@ -36,9 +36,9 @@ export function makeSoftwareScene(canvas){
    mesh.push({points:[lakePoint(r0,a),lakePoint(r1,a),lakePoint(r1,b),lakePoint(r0,b)],kind:'water',phase:(i*3+ring)*.37});
  }
  function polygon(pts,color){ctx.fillStyle=color;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=.55;ctx.stroke();}
- function resize(){const r=canvas.parentElement.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.25),w=Math.round(Math.max(1,r.width*dpr)),h=Math.round(Math.max(1,r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}}
+ function resize(quality="auto"){const r=canvas.parentElement.getBoundingClientRect(),dpr=quality==="eco"?.85:quality==="high"?Math.min(devicePixelRatio||1,1.5):Math.min(devicePixelRatio||1,1.25),w=Math.round(Math.max(1,r.width*dpr)),h=Math.round(Math.max(1,r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}}
  function draw(state,clock){
-  resize();const w=canvas.width,h=canvas.height,l=lighting(state.hour),preset=WEATHER[state.weather],target=[2,4,-9],cam=orbit(state.yaw,state.pitch,state.distance,target),fwd=unit(sub(target,cam)),right=unit(cross(fwd,[0,1,0])),up=unit(cross(right,fwd)),f=h/(2*Math.tan(48*Math.PI/360));
+  resize(state.quality);const w=canvas.width,h=canvas.height,l=lighting(state.hour),preset=WEATHER[state.weather],target=[2,4,-9],cam=orbit(state.yaw,state.pitch,state.distance,target),fwd=unit(sub(target,cam)),right=unit(cross(fwd,[0,1,0])),up=unit(cross(right,fwd)),f=h/(2*Math.tan(48*Math.PI/360));
   const project=p=>{const v=sub(p,cam),z=dot(v,fwd);return z>.7?[w/2+dot(v,right)*f/z,h/2-dot(v,up)*f/z,z]:null;};
   const gradient=ctx.createLinearGradient(0,0,0,h*.8);gradient.addColorStop(0,rgb01(l.zenith));gradient.addColorStop(.65,rgb01(l.horizon));gradient.addColorStop(1,rgb01(l.horizon));ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
   if(l.night>.1){for(const [a,b,c] of skyStars){ctx.fillStyle='rgba(235,244,255,'+(l.night*(.25+.7*c))+')';ctx.fillRect(a*w,b*h*.65,1+c,1+c);}}
