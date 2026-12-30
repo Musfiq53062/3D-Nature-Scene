@@ -8,6 +8,10 @@ Interactive outdoor 3D graphics scene built with **C++17, OpenGL 3.3 Core, GLFW,
 
 The live site uses an **original-source WebAssembly port**, built directly from `src/main.cpp`. The native OpenGL source, geometry, shader math, and desktop build remain unchanged; the web-specific build adapts the API and event loop to WebGL 2. On devices without WebGL 2, the demo displays actual native executable captures, not an alternate landscape.
 
+> **Recommended for the best visual experience:** Run the original C++/OpenGL application directly on your own PC rather than relying solely on the browser demo. The native application provides the full real-time scene, rendering effects, animations and interactive camera controls without browser graphics limitations.
+>
+> **Recommended software and platforms:** On Windows, use Microsoft Visual Studio with the Desktop development with C++ workload and CMake, or Visual Studio Code configured with a C++17 compiler (MSVC or MinGW-w64) and CMake. On Ubuntu/Linux, use GCC (g++) and CMake. Install the GLFW, GLEW and GLM development libraries and use an up-to-date graphics driver supporting OpenGL 3.3 Core or newer. Follow the [native build instructions](#build) below. A GPU supporting hardware-accelerated OpenGL is recommended for smoother rendering.
+
 ## Browser development
 
 See [the original-source port instructions](demo/native/README.md). The earlier independent Three.js adaptation is retained separately in `demo/` for history, not deployed as the original project. GitHub Actions validates the native and browser builds and automatically publishes the original-source viewer.
