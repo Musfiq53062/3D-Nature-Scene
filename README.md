@@ -4,6 +4,22 @@
 
 Interactive outdoor 3D graphics scene built with **C++17, OpenGL 3.3 Core, GLFW, GLEW, GLM and GLSL**. Developed as an AIUB computer graphics group coursework project (Spring 2025–26, Group 05), with Md. Musfiqur Rahman as a team member. This repository restores the supplied group source into a reproducible buildable project. Source publication has been authorized; private student records and reports are excluded.
 
+[**Open live 3D browser demo ↗**](https://musfiq53062.github.io/3D-Nature-Scene/)
+
+The WebGL browser companion independently adapts the original project concepts with a procedural landscape, six weather presets, day-night lighting, animated water, particles, camera interaction, optional aurora and scenic objects. It uses Three.js and is not the native C++ executable or a byte-identical port. The native OpenGL source and build workflow remain unchanged.
+
+## Browser development
+
+```sh
+cd demo
+npm ci
+npm test
+npm run build
+python3 -m http.server 8000 --directory dist
+```
+
+Visit `http://localhost:8000`; WebGL2 is required. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo.
+
 ## Scene features
 
 - Procedurally generated terrain and mountain geometry with height-based coloring and fog.

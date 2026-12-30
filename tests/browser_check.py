@@ -1,0 +1,63 @@
+from pathlib import Path
+from threading import Thread
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+import os, hashlib
+from playwright.sync_api import sync_playwright, expect
+root=Path(__file__).resolve().parents[1]/'demo'/'dist'
+assert (root/'index.html').exists()
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+Thread(target=server.serve_forever,daemon=True).start()
+url=f'http://127.0.0.1:{server.server_port}/'
+def render_token(page):
+    return page.locator('#scene').evaluate('(c)=>c.toDataURL("image/png")')
+def valid_frame(page):
+    pixels=page.locator('#scene').evaluate('''c=>{const gl=c.getContext("webgl2");const result=new Set(),pixel=new Uint8Array(4);for(let y=50;y<c.height;y+=Math.max(1,Math.floor(c.height/16)))for(let x=30;x<c.width;x+=Math.max(1,Math.floor(c.width/20))){gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);result.add(Array.from(pixel).join(","));}return {colors:result.size,error:gl.getError(),width:c.width,height:c.height};}''')
+    assert pixels['colors']>20,pixels
+    assert pixels['error']==0,pixels
+    return pixels
+with sync_playwright() as pw:
+    args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
+    b=pw.chromium.launch(args=args)
+    page=b.new_page(viewport={'width':1280,'height':900},reduced_motion='reduce')
+    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+    page.goto(url)
+    expect(page.locator('html')).to_have_attribute('data-renderer','ready',timeout=30000)
+    expect(page.locator('html')).to_have_attribute('data-rendered','true')
+    first=valid_frame(page);assert int(page.locator('#tree-count').inner_text().replace(',',''))>500
+    frames={}
+    for key in ['clear','cloudy','rain','storm','fog','snow']:
+        page.locator(f'[data-weather="{key}"]').click()
+        expect(page.locator('html')).to_have_attribute('data-weather',key)
+        valid_frame(page);frames[key]=hashlib.sha256(render_token(page).encode()).hexdigest()
+    assert len(set(frames.values()))==6,frames
+    page.locator('[data-weather=clear]').click()
+    page.get_by_role('button',name='Day',exact=True).click()
+    daytime=render_token(page)
+    page.get_by_role('button',name='Night',exact=True).click()
+    expect(page.locator('#clock-badge')).to_have_text('23:00')
+    assert daytime!=render_token(page)
+    page.locator('#aurora').check()
+    valid_frame(page)
+    page.get_by_role('button',name='Day',exact=True).click()
+    before=render_token(page)
+    page.locator('#left').click()
+    assert render_token(page)!=before
+    before=render_token(page)
+    page.locator('#closer').click()
+    assert render_token(page)!=before
+    page.get_by_role('button',name='Reset environment').click()
+    expect(page.locator('#weather-badge')).to_have_text('CLEAR')
+    for width in (320,390,768,1280,1920):
+        page.set_viewport_size({'width':width,'height':860})
+        page.wait_for_timeout(250)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+    page.set_viewport_size({'width':1280,'height':900})
+    page.wait_for_timeout(250);valid_frame(page)
+    if os.environ.get('NATURE_SCREENSHOT'):
+        page.screenshot(path=os.environ['NATURE_SCREENSHOT'],full_page=True,animations='disabled')
+    assert not errors,errors
+    b.close()
+server.shutdown()
+print('WebGL browser checks passed: six distinct weather frames, time presets, camera controls, actual pixels and responsive layout',first)

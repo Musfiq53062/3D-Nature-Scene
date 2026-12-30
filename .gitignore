@@ -4,3 +4,7 @@ build/
 *.ppm
 .idea/
 .vscode/
+
+demo/node_modules/
+demo/dist/
+__pycache__/

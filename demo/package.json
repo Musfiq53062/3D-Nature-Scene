@@ -1,0 +1,1 @@
+{"name":"nature-scene-web","version":"1.0.0","private":true,"type":"module","dependencies":{"three":"0.160.1"},"scripts":{"build":"node build.mjs","test":"node --test tests/*.test.mjs"}}
