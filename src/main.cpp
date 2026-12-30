@@ -1361,7 +1361,8 @@ void spawnShootingStar(ShootingStar& ss) {
  ss.headPos.x = ((float)rand()/RAND_MAX - 0.5f) * 300.0f;
  ss.headPos.y = 80.0f + ((float)rand()/RAND_MAX) * 60.0f;
  ss.headPos.z = -50.0f + ((float)rand()/RAND_MAX - 0.5f) * 200.0f;
- // Direction: mostly downward with horizontal component float dx = ((float)rand()/RAND_MAX - 0.5f) * 1.0f;
+ // Direction: mostly downward with horizontal component
+ float dx = ((float)rand()/RAND_MAX - 0.5f) * 1.0f;
  float dy = -0.6f - (float)rand()/RAND_MAX * 0.4f;
  float dz = ((float)rand()/RAND_MAX - 0.5f) * 0.5f;
  ss.direction = glm::normalize(glm::vec3(dx, dy, dz));
@@ -1384,7 +1385,8 @@ void updateAndRenderShootingStars(float dt, const glm::mat4& VP, GLuint prog) {
  }
  spawnTimer = 0.3f + (float)rand()/RAND_MAX * 0.8f;
  }
- // Build line vertex pairs std::vector<float> lineVerts;
+ // Build line vertex pairs
+ std::vector<float> lineVerts;
  lineVerts.reserve(NUM_SHOOTING_STARS * 6);
  for (int i = 0; i < NUM_SHOOTING_STARS; i++) {
  if (!shootingStars[i].active) continue;
@@ -1578,7 +1580,8 @@ void renderHotAirBalloons(float currentTime, const glm::mat4& VP, GLuint prog) {
  glm::vec3 pos = b.basePos + glm::vec3(drift, bob, 0.0f);
  glm::mat4 model = glm::mat4(1.0f);
  model = glm::translate(model, pos);
- // Gentle sway float swayAngle = sin(currentTime * 0.3f + b.phase) * 0.04f;
+ // Gentle sway
+ float swayAngle = sin(currentTime * 0.3f + b.phase) * 0.04f;
  model = glm::rotate(model, swayAngle, glm::vec3(0, 0, 1));
  model = glm::scale(model, glm::vec3(1.2f));
  glUniformMatrix4fv(glGetUniformLocation(prog, "uMVP"), 1, GL_FALSE,
