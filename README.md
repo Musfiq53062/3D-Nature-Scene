@@ -18,7 +18,7 @@ npm run build
 python3 -m http.server 8000 --directory dist
 ```
 
-Visit `http://localhost:8000`; WebGL2 is required. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo.
+Visit `http://localhost:8000`; WebGL2 is preferred; a CPU perspective renderer provides an interactive Canvas fallback when WebGL2 is unavailable. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo.
 
 ## Scene features
 

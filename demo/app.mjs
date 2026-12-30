@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
+import {makeSoftwareScene} from './software.mjs';
 import {WEATHER,lake,lakeDistance,mountainTerrain,trees,seeded,lighting,timeLabel,orbit,clamp,mix,smoothstep} from './model.mjs';
-const el=id=>document.getElementById(id),canvas=el('scene');
+const el=id=>document.getElementById(id);let canvas=el('scene'),software=null;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT={hour:12,weather:'clear',yaw:.73,pitch:.46,distance:116,cycle:!prefersReduced,motion:!prefersReduced,aurora:false,wildlife:true};
 let state={...DEFAULT},renderer,scene,camera,sky,water,sun,hemi,fill,terrain,treeFoliage,treeTrunks,rain,snow,birds,balloons;
@@ -76,7 +77,7 @@ function init(){
  new ResizeObserver(()=>{resize();dirty=true;}).observe(canvas.parentElement);
  resize();ready=true;el('engine-status').textContent='WebGL 2 · live';el('fallback').hidden=true;document.documentElement.dataset.renderer='ready';updateControls();render(true);requestAnimationFrame(tick);
 }
-function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height)),false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
+function resize(){if(software){software.resize();return;}const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height)),false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
 function makeTerrain(){
  const g=new THREE.PlaneGeometry(260,250,130,125);g.rotateX(-Math.PI/2);
  const p=g.attributes.position;
@@ -186,13 +187,19 @@ function updateScene(dt){
 }
 function render(force=false,dt=.016){
  if(!ready)return;
- const p=orbit(state.yaw,state.pitch,state.distance,[target.x,target.y,target.z]);camera.position.set(...p);camera.lookAt(target);camera.updateMatrixWorld();
- updateScene(dt);renderer.render(scene,camera);
+ if(software){
+   if(state.cycle&&state.motion)state.hour=(state.hour+dt*.085)%24;
+   if(state.motion)clock+=dt;
+   software.draw(state,clock);
+ }else{
+   const p=orbit(state.yaw,state.pitch,state.distance,[target.x,target.y,target.z]);camera.position.set(...p);camera.lookAt(target);camera.updateMatrixWorld();
+   updateScene(dt);renderer.render(scene,camera);
+ }
  if(force){el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);}
  else if(state.cycle){el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);}
  document.documentElement.dataset.rendered='true';dirty=false;
 }
-function tick(now){const dt=Math.min(.06,(now-last)/1000||.016);if(now-lastFrame>=30){lastFrame=now;if(state.motion||dirty||Math.abs(weather.fog-WEATHER[state.weather].fog)>.0001)render(dirty,dt);last=now;}requestAnimationFrame(tick);}
+function tick(now){const dt=Math.min(.06,(now-last)/1000||.016);if(now-lastFrame>=(software?90:30)){lastFrame=now;if(state.motion||dirty||Math.abs(weather.fog-WEATHER[state.weather].fog)>.0001)render(dirty,dt);last=now;}requestAnimationFrame(tick);}
 function updateControls(){
  document.querySelectorAll('[data-weather]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.weather===state.weather)));
  el('weather-badge').textContent=WEATHER[state.weather].label.toUpperCase();
@@ -209,10 +216,25 @@ document.querySelectorAll('[data-hour]').forEach(b=>b.addEventListener('click',(
 for(const k of ['cycle','motion','aurora','wildlife'])el(k).addEventListener('change',()=>{state[k]=el(k).checked;if(k==='cycle'&&state.cycle)state.motion=true;updateControls();});
 for(const [id,fn] of Object.entries({left:()=>state.yaw-=.2,right:()=>state.yaw+=.2,closer:()=>state.distance=clamp(state.distance-10,40,210),farther:()=>state.distance=clamp(state.distance+10,40,210)}))el(id).addEventListener('click',()=>{fn();updateControls();});
 el('reset').addEventListener('click',()=>{state={...DEFAULT};weather={...WEATHER.clear};clock=0;updateControls();});
-let drag=null;canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+let drag=null;function bindCanvas(){canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;state.yaw-=(e.clientX-drag[0])*.006;state.pitch=clamp(state.pitch+(e.clientY-drag[1])*.005,.12,1.12);drag=[e.clientX,e.clientY];dirty=true;if(!state.motion)render(true);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>drag=null);
-canvas.addEventListener('wheel',e=>{e.preventDefault();state.distance=clamp(state.distance+e.deltaY*.08,40,210);dirty=true;if(!state.motion)render(true);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();state.distance=clamp(state.distance+e.deltaY*.08,40,210);dirty=true;if(!state.motion)render(true);},{passive:false});}
+bindCanvas();
 el('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await canvas.parentElement.requestFullscreen();}catch{el('status').textContent='Fullscreen is not available on this browser.';}});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;el('fallback').hidden=false;el('fallback').textContent='Graphics context lost. Reload to restart the scene.';el('engine-status').textContent='Context lost';});
-try{init();}catch(error){document.documentElement.dataset.renderer='failed';el('engine-status').textContent='Unavailable';el('fallback').hidden=false;el('status').textContent='Unable to start WebGL. The native C++ source remains available.';console.error(error);}
+try{init();}catch(error){
+ console.warn('WebGL unavailable; using software perspective renderer:',error.message);
+ try{
+   const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
+   software=makeSoftwareScene(canvas);bindCanvas();
+   el('tree-count').textContent=software.count.toLocaleString();el('engine-status').textContent='Canvas 2D · live fallback';
+   el('engine-value').textContent='CPU 3D';el('fallback').hidden=true;
+   document.documentElement.dataset.renderer='software';ready=true;state.motion=false;state.cycle=false;
+   new ResizeObserver(()=>{resize();dirty=true;}).observe(canvas.parentElement);
+   resize();updateControls();requestAnimationFrame(tick);
+ }catch(fallbackError){
+   document.documentElement.dataset.renderer='failed';el('engine-status').textContent='Unavailable';el('fallback').hidden=false;
+   el('status').textContent='Unable to start graphics rendering. The native C++ source remains available.';console.error(fallbackError);
+ }
+}

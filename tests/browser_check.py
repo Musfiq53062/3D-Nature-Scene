@@ -59,6 +59,28 @@ with sync_playwright() as pw:
     if os.environ.get('NATURE_SCREENSHOT'):
         page.screenshot(path=os.environ['NATURE_SCREENSHOT'],full_page=True,animations='disabled')
     assert not errors,errors
+    fallback=b.new_page(viewport={'width':1024,'height':800},reduced_motion='reduce')
+    fallback.add_init_script("(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl2'||kind==='webgl'?null:original.call(this,kind,...args);};})()")
+    fallback.goto(url)
+    expect(fallback.locator('html')).to_have_attribute('data-renderer','software')
+    expect(fallback.locator('html')).to_have_attribute('data-rendered','true')
+    fallback_frames=set()
+    for key in ['clear','cloudy','rain','storm','fog','snow']:
+        fallback.locator(f'button[data-weather="{key}"]').click()
+        expect(fallback.locator('html')).to_have_attribute('data-weather',key)
+        colors=fallback.locator('#scene').evaluate('''c=>{const ctx=c.getContext("2d"),colors=new Set();for(let y=15;y<c.height;y+=Math.max(1,Math.floor(c.height/15)))for(let x=15;x<c.width;x+=Math.max(1,Math.floor(c.width/20)))colors.add(Array.from(ctx.getImageData(x,y,1,1).data).join(","));return colors.size;}''')
+        assert colors>20,(key,colors)
+        fallback_frames.add(render_token(fallback))
+    assert len(fallback_frames)==6
+    fallback.get_by_role('button',name='Night',exact=True).click()
+    expect(fallback.locator('#clock-badge')).to_have_text('23:00')
+    before=render_token(fallback);fallback.locator('#left').click();assert render_token(fallback)!=before
+    fallback.get_by_role('button',name='Reset environment').click()
+    fallback.set_viewport_size({'width':320,'height':840});fallback.wait_for_timeout(300)
+    assert fallback.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    if os.environ.get('NATURE_FALLBACK_SCREENSHOT'):
+        fallback.set_viewport_size({'width':1280,'height':900});fallback.wait_for_timeout(200)
+        fallback.screenshot(path=os.environ['NATURE_FALLBACK_SCREENSHOT'],full_page=True)
     b.close()
 server.shutdown()
-print('WebGL browser checks passed: six distinct weather frames, time presets, camera controls, actual pixels and responsive layout',first)
+print('WebGL and CPU fallback browser checks passed: six distinct weather frames, time presets, camera controls, actual pixels and responsive layout',first)
