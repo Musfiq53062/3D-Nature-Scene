@@ -1,9 +1,10 @@
 import * as THREE from './vendor/three.module.js';
 import {makeSoftwareScene} from './software.mjs';
-import {CAMERA_PRESETS,WEATHER,lake,lakeDistance,mountainTerrain,trees,seeded,lighting,timeLabel,orbit,clamp,mix,smoothstep} from './model.mjs';
+import {CAMERA_PRESETS,EXPERIENCES,WEATHER,lake,lakeDistance,mountainTerrain,trees,seeded,lighting,timeLabel,orbit,clamp,mix,smoothstep} from './model.mjs';
 const el=id=>document.getElementById(id);let canvas=el('scene'),software=null;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT={hour:12,weather:'clear',...CAMERA_PRESETS.panorama,quality:"auto",tour:false,cycle:!prefersReduced,motion:!prefersReduced,aurora:false,wildlife:true};
+let selectedExperience="alpine",resizeObserver=null,frameStarted=false;
 let state={...DEFAULT},renderer,scene,camera,sky,water,sun,hemi,fill,terrain,treeFoliage,treeTrunks,rain,snow,birds,balloons;
 let treeRecords=[],groundNormal=[],groundSnow=[],clock=0,last=0,lastFrame=0,lastSnow=-1,dirty=true,ready=false;
 let weather={...WEATHER.clear};
@@ -74,8 +75,8 @@ function init(){
  sky.renderOrder=-100;scene.add(sky);
  hemi=new THREE.HemisphereLight(0xdceaff,0x314a37,2.0);sun=new THREE.DirectionalLight(0xffe4b4,2.6);fill=new THREE.AmbientLight(0x8bb9df,.28);scene.add(hemi,sun,fill);
  makeTerrain();makeWater();makeTrees();makeParticles();makeExtras();
- new ResizeObserver(()=>{resize();dirty=true;}).observe(canvas.parentElement);
- resize();ready=true;el('engine-status').textContent='WebGL 2 · live';el('fallback').hidden=true;document.documentElement.dataset.renderer='ready';updateControls();render(true);requestAnimationFrame(tick);
+ resizeObserver=new ResizeObserver(()=>{resize();dirty=true;});resizeObserver.observe(canvas.parentElement);
+ resize();ready=true;el('engine-status').textContent='WebGL 2 · live';el('fallback').hidden=true;document.documentElement.dataset.renderer='ready';updateControls();render(true);startLoop();
 }
 function resize(){if(software){software.resize(state.quality);return;}const ratio=state.quality==="eco"?1:state.quality==="high"?Math.min(devicePixelRatio||1,2):Math.min(devicePixelRatio||1,1.5);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height)),false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
 function makeTerrain(){
@@ -200,8 +201,10 @@ function render(force=false,dt=.016){
  else if(state.cycle){el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);}
  document.documentElement.dataset.rendered='true';dirty=false;
 }
+function startLoop(){if(!frameStarted){frameStarted=true;requestAnimationFrame(tick);}}
 function tick(now){const dt=Math.min(.06,(now-last)/1000||.016);if(document.hidden){last=now;requestAnimationFrame(tick);return;}if(now-lastFrame>=(software?110:state.quality==="eco"?50:30)){lastFrame=now;if(state.motion||dirty||Math.abs(weather.fog-WEATHER[state.weather].fog)>.0001)render(dirty,dt);last=now;}requestAnimationFrame(tick);}
 function updateControls(){
+ document.querySelectorAll('[data-experience]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.experience===selectedExperience)));
  document.querySelectorAll('[data-weather]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.weather===state.weather)));
  el('weather-badge').textContent=WEATHER[state.weather].label.toUpperCase();
  el('hour').value=state.hour;el('time-value').value=timeLabel(state.hour);el('clock-badge').textContent=timeLabel(state.hour);
@@ -210,35 +213,44 @@ function updateControls(){
  document.documentElement.dataset.weather=state.weather;document.documentElement.dataset.hour=timeLabel(state.hour);dirty=true;
  if(ready)render(true);
 }
-function setWeather(key){if(!WEATHER[key])return;state.weather=key;weather={...WEATHER[key]};updateControls();}
+function setWeather(key){if(!WEATHER[key])return;selectedExperience=null;state.weather=key;weather={...WEATHER[key]};updateControls();}
 document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>setWeather(b.dataset.weather)));
-el('hour').addEventListener('input',()=>{state.hour=Number(el('hour').value);state.cycle=false;updateControls();});
-document.querySelectorAll('[data-hour]').forEach(b=>b.addEventListener('click',()=>{state.hour=Number(b.dataset.hour);state.cycle=false;updateControls();}));
+el('hour').addEventListener('input',()=>{selectedExperience=null;state.hour=Number(el('hour').value);state.cycle=false;updateControls();});
+document.querySelectorAll('[data-hour]').forEach(b=>b.addEventListener('click',()=>{selectedExperience=null;state.hour=Number(b.dataset.hour);state.cycle=false;updateControls();}));
 for(const k of ['cycle','motion','aurora','wildlife','tour'])el(k).addEventListener('change',()=>{state[k]=el(k).checked;if((k==='cycle'&&state.cycle)||(k==='tour'&&state.tour))state.motion=true;updateControls();});
 for(const [id,fn] of Object.entries({left:()=>state.yaw-=.2,right:()=>state.yaw+=.2,closer:()=>state.distance=clamp(state.distance-10,40,210),farther:()=>state.distance=clamp(state.distance+10,40,210)}))el(id).addEventListener('click',()=>{fn();updateControls();});
-document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>{Object.assign(state,CAMERA_PRESETS[b.dataset.camera]);state.tour=false;updateControls();}));
+document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>{selectedExperience=null;Object.assign(state,CAMERA_PRESETS[b.dataset.camera]);state.tour=false;updateControls();}));
+function chooseExperience(key){
+ const preset=EXPERIENCES[key];if(!preset)return;
+ selectedExperience=key;Object.assign(state,CAMERA_PRESETS[preset.camera],{weather:preset.weather,hour:preset.hour,aurora:preset.aurora,cycle:false,tour:false});
+ weather={...WEATHER[state.weather]};updateControls();
+}
+document.querySelectorAll('[data-experience]').forEach(b=>b.addEventListener('click',()=>chooseExperience(b.dataset.experience)));
+const startingExperience=new URLSearchParams(location.search).get('scene');
+if(Object.hasOwn(EXPERIENCES,startingExperience||''))chooseExperience(startingExperience);
 el('quality').addEventListener('change',()=>{state.quality=el('quality').value;resize();updateControls();});
 el('capture').addEventListener('click',()=>{if(!ready)return;render(true);canvas.toBlob(blob=>{if(!blob){el('status').textContent='Snapshot unavailable.';return;}const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download='nature-'+state.weather+'-'+timeLabel(state.hour).replace(':','')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('status').textContent='Scene snapshot saved.';},'image/png');});
-el('reset').addEventListener('click',()=>{state={...DEFAULT};weather={...WEATHER.clear};clock=0;updateControls();});
+el('reset').addEventListener('click',()=>{state={...DEFAULT};if(software){state.motion=false;state.cycle=false;}selectedExperience='alpine';weather={...WEATHER.clear};clock=0;if(ready)resize();updateControls();});
 let drag=null;function bindCanvas(){canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];state.tour=false;el('tour').checked=false;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;state.yaw-=(e.clientX-drag[0])*.006;state.pitch=clamp(state.pitch+(e.clientY-drag[1])*.005,.12,1.12);drag=[e.clientX,e.clientY];dirty=true;if(!state.motion)render(true);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>drag=null);
 canvas.addEventListener('wheel',e=>{e.preventDefault();state.distance=clamp(state.distance+e.deltaY*.08,40,210);dirty=true;if(!state.motion)render(true);},{passive:false});}
 bindCanvas();
 el('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await canvas.parentElement.requestFullscreen();}catch{el('status').textContent='Fullscreen is not available on this browser.';}});
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;el('fallback').hidden=false;el('fallback').textContent='Graphics context lost. Reload to restart the scene.';el('engine-status').textContent='Context lost';});
-try{init();}catch(error){
- console.warn('WebGL unavailable; using software perspective renderer:',error.message);
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!software){ready=false;console.warn('WebGL lost; switching to software renderer');startSoftware();}});
+function startSoftware(){
  try{
+   resizeObserver?.disconnect();
    const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
    software=makeSoftwareScene(canvas);bindCanvas();
    el('tree-count').textContent=software.count.toLocaleString();el('engine-status').textContent='Canvas 2D · live fallback';
    el('engine-value').textContent='CPU 3D';el('fallback').hidden=true;
    document.documentElement.dataset.renderer='software';ready=true;state.motion=false;state.cycle=false;
-   new ResizeObserver(()=>{resize();dirty=true;}).observe(canvas.parentElement);
-   resize();updateControls();requestAnimationFrame(tick);
+   resizeObserver=new ResizeObserver(()=>{resize();dirty=true;});resizeObserver.observe(canvas.parentElement);
+   resize();updateControls();startLoop();
  }catch(fallbackError){
-   document.documentElement.dataset.renderer='failed';el('engine-status').textContent='Unavailable';el('fallback').hidden=false;
+   ready=false;document.documentElement.dataset.renderer='failed';el('engine-status').textContent='Unavailable';el('fallback').hidden=false;
    el('status').textContent='Unable to start graphics rendering. The native C++ source remains available.';console.error(fallbackError);
  }
 }
+try{init();}catch(error){console.warn('WebGL unavailable; using software perspective renderer:',error.message);startSoftware();}

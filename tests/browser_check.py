@@ -51,6 +51,14 @@ with sync_playwright() as pw:
     before=render_token(page)
     page.get_by_role('button',name='Aerial',exact=True).click()
     assert render_token(page)!=before
+    page.get_by_role('button',name='Northern lights',exact=False).click()
+    expect(page.locator('#clock-badge')).to_have_text('23:00')
+    expect(page.locator('#aurora')).to_be_checked()
+    expect(page.locator('[data-experience=aurora]')).to_have_attribute('aria-pressed','true')
+    page.get_by_role('button',name='Winter escape',exact=False).click()
+    expect(page.locator('#weather-badge')).to_have_text('SNOW')
+    expect(page.locator('#release')).not_to_have_text('development')
+    valid_frame(page)
     page.locator('#quality').select_option('eco')
     expect(page.locator('#quality')).to_have_value('eco')
     with page.expect_download() as download:
@@ -67,11 +75,18 @@ with sync_playwright() as pw:
     if os.environ.get('NATURE_SCREENSHOT'):
         page.screenshot(path=os.environ['NATURE_SCREENSHOT'],full_page=True,animations='disabled')
     assert not errors,errors
+    page.locator('#scene').evaluate("c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+    expect(page.locator('html')).to_have_attribute('data-renderer','software',timeout=15000)
+    expect(page.locator('#engine-status')).to_have_text('Canvas 2D · live fallback')
+    page.get_by_role('button',name='Golden hour',exact=False).click()
+    expect(page.locator('#clock-badge')).to_have_text('17:36')
     fallback=b.new_page(viewport={'width':1024,'height':800},reduced_motion='reduce')
     fallback.add_init_script("(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl2'||kind==='webgl'?null:original.call(this,kind,...args);};})()")
-    fallback.goto(url)
+    fallback.goto(url+"?scene=winter")
     expect(fallback.locator('html')).to_have_attribute('data-renderer','software')
     expect(fallback.locator('html')).to_have_attribute('data-rendered','true')
+    expect(fallback.locator('#weather-badge')).to_have_text('SNOW')
+    expect(fallback.locator('[data-experience=winter]')).to_have_attribute('aria-pressed','true')
     fallback_frames=set()
     for key in ['clear','cloudy','rain','storm','fog','snow']:
         fallback.locator(f'button[data-weather="{key}"]').click()

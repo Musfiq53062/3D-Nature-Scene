@@ -77,3 +77,5 @@ Original work: AIUB Computer Graphics Group 05, May 2026. Repository maintained 
 The source was recovered from the supplied code document and received focused portability and validation fixes. See [source recovery notes](docs/RECOVERY.md).
 
 [Portfolio](https://musfiq53062.github.io/Portfolio/) · [GitHub profile](https://github.com/Musfiq53062)
+
+The web companion also has four one-click atmosphere presets, a visible build identifier, and automatic CPU rendering recovery if GPU context is lost. [Open the northern lights scene](https://musfiq53062.github.io/3D-Nature-Scene/?scene=aurora).

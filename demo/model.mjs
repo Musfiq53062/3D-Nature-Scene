@@ -13,6 +13,12 @@ export const CAMERA_PRESETS=Object.freeze({
  forest:{yaw:-.70,pitch:.30,distance:104},
  aerial:{yaw:.52,pitch:.86,distance:155}
 });
+export const EXPERIENCES=Object.freeze({
+ alpine:{weather:'clear',hour:12,camera:'panorama',aurora:false},
+ golden:{weather:'clear',hour:17.6,camera:'lakeshore',aurora:false},
+ aurora:{weather:'clear',hour:23,camera:'panorama',aurora:true},
+ winter:{weather:'snow',hour:11,camera:'aerial',aurora:false}
+});
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const mix=(a,b,t)=>a+(b-a)*t;
 export function smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}

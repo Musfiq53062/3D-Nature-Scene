@@ -11,7 +11,7 @@ await mkdir('dist/'+assetDir+'/vendor',{recursive:true});
 for(const file of sourceFiles)await cp(file,'dist/'+assetDir+'/'+file);
 await cp('node_modules/three/build/three.module.js','dist/'+assetDir+'/vendor/three.module.js');
 await cp('node_modules/three/LICENSE','dist/'+assetDir+'/vendor/LICENSE-three.txt');
-const html=(await readFile('index.html','utf8')).replace('href="./style.css"','href="./'+assetDir+'/style.css"').replace('src="./app.mjs"','src="./'+assetDir+'/app.mjs"');
+const html=(await readFile('index.html','utf8')).replace('href="./style.css"','href="./'+assetDir+'/style.css"').replace('src="./app.mjs"','src="./'+assetDir+'/app.mjs"').replace('id="release">development','id="release">'+release.slice(0,8));
 await writeFile('dist/index.html',html);
 await writeFile('dist/.nojekyll','');
 console.log('Static browser demo ready:',release);
