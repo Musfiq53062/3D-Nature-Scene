@@ -1,11 +1,11 @@
 // Deterministic companion model: synthetic terrain and climate presets.
 export const WEATHER=Object.freeze({
- clear:{label:'Clear',cloud:.08,fog:.008,rain:0,snow:0,wind:.35},
- cloudy:{label:'Cloudy',cloud:.88,fog:.012,rain:0,snow:0,wind:.65},
- rain:{label:'Rain',cloud:.96,fog:.022,rain:.8,snow:0,wind:1.1},
- storm:{label:'Storm',cloud:1,fog:.035,rain:1,snow:0,wind:2.5},
- fog:{label:'Fog',cloud:.55,fog:.055,rain:0,snow:0,wind:.25},
- snow:{label:'Snow',cloud:.83,fog:.021,rain:0,snow:1,wind:.7}
+ clear:{label:'Clear',cloud:.08,fog:.0028,rain:0,snow:0,wind:.35},
+ cloudy:{label:'Cloudy',cloud:.88,fog:.005,rain:0,snow:0,wind:.65},
+ rain:{label:'Rain',cloud:.96,fog:.0075,rain:.8,snow:0,wind:1.1},
+ storm:{label:'Storm',cloud:1,fog:.012,rain:1,snow:0,wind:2.5},
+ fog:{label:'Fog',cloud:.55,fog:.015,rain:0,snow:0,wind:.25},
+ snow:{label:'Snow',cloud:.83,fog:.0085,rain:0,snow:1,wind:.7}
 });
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const mix=(a,b,t)=>a+(b-a)*t;

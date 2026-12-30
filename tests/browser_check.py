@@ -18,7 +18,8 @@ def valid_frame(page):
     return pixels
 with sync_playwright() as pw:
     args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']
-    b=pw.chromium.launch(args=args)
+    kw={'executable_path':os.environ['NATURE_CHROMIUM']} if os.environ.get('NATURE_CHROMIUM') else {}
+    b=pw.chromium.launch(args=args,**kw)
     page=b.new_page(viewport={'width':1280,'height':900},reduced_motion='reduce')
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
@@ -28,11 +29,11 @@ with sync_playwright() as pw:
     first=valid_frame(page);assert int(page.locator('#tree-count').inner_text().replace(',',''))>500
     frames={}
     for key in ['clear','cloudy','rain','storm','fog','snow']:
-        page.locator(f'[data-weather="{key}"]').click()
+        page.locator(f'button[data-weather="{key}"]').click()
         expect(page.locator('html')).to_have_attribute('data-weather',key)
-        valid_frame(page);frames[key]=hashlib.sha256(render_token(page).encode()).hexdigest()
+        print(key,valid_frame(page),flush=True);frames[key]=hashlib.sha256(render_token(page).encode()).hexdigest()
     assert len(set(frames.values()))==6,frames
-    page.locator('[data-weather=clear]').click()
+    page.locator('button[data-weather=clear]').click()
     page.get_by_role('button',name='Day',exact=True).click()
     daytime=render_token(page)
     page.get_by_role('button',name='Night',exact=True).click()
