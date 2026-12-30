@@ -63,7 +63,7 @@ GLuint compileShader(const char* source, GLenum type) {
  char infoLog[1024];
  glGetShaderInfoLog(shader, 1024, NULL, infoLog);
  glDeleteShader(shader);
- throw std::runtime_error(std::string("Shader compilation error: ") + infoLog);
+ throw std::runtime_error(std::string("Shader compilation error: ") + infoLog + "\nSource prefix: " + std::string(source).substr(0, 120));
  }
  return shader;
 }
@@ -79,7 +79,7 @@ GLuint createProgram(const char* vertexSrc, const char* fragmentSrc) {
  char infoLog[1024];
  glGetProgramInfoLog(program, 1024, NULL, infoLog);
  glDeleteShader(vs); glDeleteShader(fs); glDeleteProgram(program);
- throw std::runtime_error(std::string("Program linking error: ") + infoLog);
+ throw std::runtime_error(std::string("Program linking error: ") + infoLog + "\nVertex prefix: " + std::string(vertexSrc).substr(0, 100));
  }
  glDeleteShader(vs);
  glDeleteShader(fs);
@@ -555,7 +555,8 @@ void main() {
 }
 )";
 const char* shootingStarFS = R"(
-#version 330 coreout vec4 FragColor;
+#version 330 core
+out vec4 FragColor;
 uniform vec3 uColor;
 uniform float uAlpha;
 void main() {
