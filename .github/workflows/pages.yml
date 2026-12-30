@@ -1,8 +1,8 @@
-name: Publish nature scene demo
+name: Publish original nature scene
 on:
   push:
     branches: [main]
-    paths: ['demo/**','tests/browser_check.py','.github/workflows/pages.yml']
+    paths: ['demo/**','src/main.cpp','CMakeLists.txt','.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,33 +14,49 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: cd demo && npm ci --ignore-scripts && npm test && npm run build
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install reproducible browser test runtime
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install desktop and browser tools
         run: |
-          python -m pip install playwright
+          sudo apt-get update && sudo apt-get install -y cmake g++ libglfw3-dev libglew-dev libglm-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth
+          python -m pip install pillow playwright
           npm install --prefix "$RUNNER_TEMP/nature-headless" --ignore-scripts --no-audit --no-fund @sparticuz/chromium@131.0.1
           browser_path=$(node -e "require(process.env.RUNNER_TEMP + '/nature-headless/node_modules/@sparticuz/chromium').executablePath().then(console.log)")
           echo "NATURE_CHROMIUM=$browser_path" >> "$GITHUB_ENV"
-      - run: python tests/browser_check.py
-        env:
-          NATURE_SCREENSHOT: demo-proof.png
+      - name: Build original desktop executable and capture real fallback images
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 2
+          xvfb-run -a -s "-screen 0 1280x720x24" python demo/native/capture.py build/nature_scene demo/native/dist/frames
+      - name: Install pinned Emscripten SDK and compile original-source browser port
+        run: |
+          git clone --depth=1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git clone --depth=1 --branch 1.0.1 https://github.com/g-truc/glm.git "$RUNNER_TEMP/glm"
+          cd "$RUNNER_TEMP/emsdk"
+          ./emsdk install 4.0.21 && ./emsdk activate 4.0.21
+          source ./emsdk_env.sh
+          cd "$GITHUB_WORKSPACE"
+          GLM_INCLUDE="$RUNNER_TEMP/glm" bash demo/native/build.sh
+      - name: Test original WebAssembly renderer and native capture fallback
+        run: python demo/native/test_browser.py
+      - name: Package versioned original-source deployment
+        run: python demo/native/publish.py
       - uses: actions/upload-artifact@v4
         with:
-          name: WebGL-demo-proof
-          path: demo-proof.png
+          name: original-source-browser-proof
+          path: |
+            demo/native/native-wasm-proof.png
+            demo/native/dist/frames/*.webp
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: demo/dist
+          path: demo/native/published
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -48,22 +64,21 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
+      - name: Deploy original project
         id: deployment
         uses: actions/deploy-pages@v4
   verify:
     needs: deploy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: cd demo && npm ci --ignore-scripts && npm run build
-      - run: |
-          while IFS= read -r -d '' file; do
-            relative="${file#demo/dist/}"
-            mkdir -p "verify/$(dirname "$relative")"
-            curl --fail --retry 8 --retry-all-errors --retry-delay 5 --silent --show-error "https://musfiq53062.github.io/3D-Nature-Scene/$relative" -o "verify/$relative"
-            cmp "$file" "verify/$relative"
-          done < <(find demo/dist -type f ! -name '.nojekyll' -print0)
+      - name: Verify public native viewer and WebAssembly assets
+        run: |
+          base="https://musfiq53062.github.io/3D-Nature-Scene"
+          curl --fail --retry 8 --retry-all-errors --retry-delay 5 -sS "$base/?verify=${GITHUB_SHA}" -o index.html
+          grep -q 'Original-source build' index.html
+          asset=$(grep -oE 'assets/[a-f0-9]+/viewer.mjs' index.html | head -1 | sed 's@/viewer.mjs@@')
+          test -n "$asset"
+          curl --fail -sS "$base/$asset/nature.wasm" -o nature.wasm
+          python -c 'assert open("nature.wasm","rb").read(4)==b"\x00asm"'
+          curl --fail -sS "$base/$asset/frames/w6-t2.webp" -o snow.webp
+          python -c 'f=open("snow.webp","rb");assert f.read(4)==b"RIFF";f.read(4);assert f.read(4)==b"WEBP"'

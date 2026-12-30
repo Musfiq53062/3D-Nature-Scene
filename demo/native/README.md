@@ -1,0 +1,7 @@
+# Original-source WebAssembly demo
+
+This is the primary live demo for the native C++/OpenGL coursework. The build reads `src/main.cpp` directly and generates a temporary WebGL-compatible translation; **the native source, original scene math, geometry and CMake project are not edited**. Desktop GLSL 330 headers are converted to GLSL ES 300; the GLFW event loop yields to the browser, unsupported desktop GL enables are removed, and browser control bindings call native state variables. WebGL line widths and rasterization may differ from desktop OpenGL. The output is not guaranteed pixel-identical across graphics drivers.
+
+`build.sh` uses Emscripten 4.0.21 and GLM 1.0.1. `capture.py` produces 18 images from the actual desktop executable (six weather modes × three times) for the compatibility gallery. If WebGL2 is unavailable or its context is lost, the viewer clearly switches to those native images; it never presents another scene as the original. `test_browser.py` exercises the native WebAssembly renderer and all capture combinations. `publish.py` content-versions the runtime's asset directory. The previous independent WebGL/Canvas adaptation remains in `demo/` as historical work but is no longer the deployed entry point.
+
+Technical references: [Emscripten OpenGL support](https://emscripten.org/docs/porting/multimedia_and_graphics/OpenGL-support.html), [main loop](https://emscripten.org/docs/api_reference/emscripten.h.html), [MDN WebGL context-lost event](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/webglcontextlost_event).

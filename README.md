@@ -6,19 +6,11 @@ Interactive outdoor 3D graphics scene built with **C++17, OpenGL 3.3 Core, GLFW,
 
 [**Open live 3D browser demo ↗**](https://musfiq53062.github.io/3D-Nature-Scene/)
 
-The WebGL browser companion independently adapts the original project concepts with a procedural landscape, six weather presets, day-night lighting, animated water, particles, camera interaction, optional aurora and scenic objects, four camera viewpoints, auto-orbit, selectable rendering quality and PNG snapshot export. It uses Three.js and is not the native C++ executable or a byte-identical port. The native OpenGL source and build workflow remain unchanged.
+The live site uses an **original-source WebAssembly port**, built directly from `src/main.cpp`. The native OpenGL source, geometry, shader math, and desktop build remain unchanged; the web-specific build adapts the API and event loop to WebGL 2. On devices without WebGL 2, the demo displays actual native executable captures, not an alternate landscape.
 
 ## Browser development
 
-```sh
-cd demo
-npm ci
-npm test
-npm run build
-python3 -m http.server 8000 --directory dist
-```
-
-Visit `http://localhost:8000`; WebGL2 is preferred; a CPU perspective renderer provides an interactive Canvas fallback when WebGL2 is unavailable. GitHub Pages deployment runs model and actual WebGL browser tests before publication, then verifies production files. The dependency is pinned; the distributed Three.js license is included in the built demo. Versioned asset paths prevent stale module cache conflicts. See [browser design references](demo/DESIGN.md).
+See [the original-source port instructions](demo/native/README.md). The earlier independent Three.js adaptation is retained separately in `demo/` for history, not deployed as the original project. GitHub Actions validates the native and browser builds and automatically publishes the original-source viewer.
 
 ## Scene features
 
@@ -77,5 +69,3 @@ Original work: AIUB Computer Graphics Group 05, May 2026. Repository maintained 
 The source was recovered from the supplied code document and received focused portability and validation fixes. See [source recovery notes](docs/RECOVERY.md).
 
 [Portfolio](https://musfiq53062.github.io/Portfolio/) · [GitHub profile](https://github.com/Musfiq53062)
-
-The web companion also has four one-click atmosphere presets, a visible build identifier, and automatic CPU rendering recovery if GPU context is lost. [Open the northern lights scene](https://musfiq53062.github.io/3D-Nature-Scene/?scene=aurora).

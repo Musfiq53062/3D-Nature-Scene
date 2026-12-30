@@ -8,3 +8,7 @@ build/
 demo/node_modules/
 demo/dist/
 __pycache__/
+
+demo/native/dist/
+demo/native/published/
+demo/native/*-proof.png
